@@ -65,17 +65,29 @@ def evidence_markdown():
     return "\n".join(lines)
 
 
+def snapshot_values(source):
+    evidence = json.loads((BUILD / "library-evidence.json").read_text(encoding="utf-8"))
+    manifest = json.loads(Path("data/library/manifest.json").read_text(encoding="utf-8"))
+    for table, total in evidence["counts"].items():
+        source = source.replace("{{COUNT:" + table + "}}", f"{total:,}")
+    return source.replace("{{SCORED_PROJECTS}}", str(evidence["scored_projects"])).replace(
+        "{{ENRICHED_AT}}", (manifest.get("enriched_at") or manifest["collected"])[:10]
+    )
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     reference()
-    source = Path("submission/course-report.md").read_text(encoding="utf-8")
+    source = snapshot_values(Path("submission/course-report.md").read_text(encoding="utf-8"))
     metrics = json.loads((BUILD / "http-metrics.json").read_text())
     source = source.replace("<!-- SEARCH_MEAN -->", str(metrics["routes"]["search"]["mean_ms"]))
     source = source.replace("<!-- RUN_EVIDENCE -->", evidence_markdown())
     (BUILD / "course-report.md").write_text(source, encoding="utf-8")
     subprocess.run(["pandoc", "--reference-doc=build/reference.docx",
                     "build/course-report.md", "-o", str(OUT / "VulnLensDB-report.docx")], check=True)
-    subprocess.run(["pandoc", "submission/course-defense.md", "-o", str(OUT / "VulnLensDB-defense.pptx")], check=True)
+    defense = snapshot_values(Path("submission/course-defense.md").read_text(encoding="utf-8"))
+    (BUILD / "course-defense.md").write_text(defense, encoding="utf-8")
+    subprocess.run(["pandoc", "build/course-defense.md", "-o", str(OUT / "VulnLensDB-defense.pptx")], check=True)
 
 
 def bundle():

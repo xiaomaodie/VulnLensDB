@@ -543,7 +543,7 @@ QUERIES={
     JOIN lib_batch b ON b.id=1 WHERE a.severity IN ('HIGH','CRITICAL')
     AND a.published BETWEEN DATE_SUB(b.collected,INTERVAL 12 MONTH) AND b.collected
     GROUP BY p.ecosystem HAVING COUNT(DISTINCT a.id)>%s ORDER BY high_advisories DESC"""),
- "coverage":("Q4　两源 CVE 覆盖","NVD 含演示案例与独立时间窗口样本。单边收录仅表示本批次的覆盖差异。",
+ "coverage":("Q4　两源 CVE 覆盖","NVD 样本包含用于对照的匹配记录。单边收录反映本站这一批数据的覆盖范围。",
  """WITH coverage AS (
     SELECT l.alias cve,IF(n.cve IS NULL,'仅 OSV','两源均有') coverage
     FROM lib_alias l LEFT JOIN lib_nvd n ON n.cve=l.alias WHERE l.alias LIKE 'CVE-%'

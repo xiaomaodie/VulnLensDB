@@ -23,7 +23,7 @@ bash .devcontainer/start.sh
 
 ## 数据和验收
 
-固定快照保存在 `data/library/`，包含 19,447 条去重公告、6,700 个软件包及 39,545 段区间。NVD 包含 66 条 CVE，依赖图取自 20 个根版本。版本列表来自 deps.dev 或 OSV 版本证据，具体来源显示在页面。结果覆盖本批数据。
+固定快照保存在 `data/library/`，包含 19,447 条去重公告、6,830 个软件包及 39,545 段区间。NVD 包含 216 条 CVE，依赖图取自 56 个根版本，包含 553 条依赖关系。`python -m tools.expand_library` 可在采集快照上重放定向扩充。版本列表来自 deps.dev 或 OSV 版本证据，具体来源显示在页面。结果覆盖本批数据。
 
 `python -m backend.library_db` 加载固定快照。相同快照会跳过重复导入。`python -m tools.collect_library` 可重新采集。`python -m pytest -q` 在云端运行测试。`python -m tools.verify_library` 重跑全量真实关联索引实验。`python -m tools.benchmark build/benchmark.json` 重跑独立的百万行合成实验。
 

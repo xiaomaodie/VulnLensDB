@@ -47,6 +47,6 @@ jobs:
       - name: Commit the verified snapshot to the collection branch
         run: |
           test "$GITHUB_REF_NAME" = course-data-expansion
-          git add data/library/manifest.json data/library/enrichment.json.gz
+          git add -f -- data/library/manifest.json data/library/enrichment.json.gz
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Expand deps.dev and matched NVD snapshot"
           git push origin HEAD:course-data-expansion
