@@ -30,6 +30,7 @@
   {% endfor %}
 
   {% if package %}<section class="advisory-box" id="version-check">
+    {% if status %}<h2>对 {{ package.name }} {{ version }} 的影响</h2>{% else %}
     <h2>检查我用的版本</h2>
     <form action="{{url_for('library.advisory',aid=a.id,_anchor='version-check')}}">
       {% if packages|length > 1 %}<label for="package">软件包</label><select name="package" id="package">{% for p in packages %}
@@ -38,6 +39,7 @@
       <label for="advisory-version">当前版本号</label>
       <div class="package-search"><input id="advisory-version" name="version" value="{{version}}" maxlength="200" placeholder="例如 12.3.0" required><button>检查这条公告</button></div>
     </form>
+    {% endif %}
     {% if error %}<p role="alert">{{error}}</p>{% endif %}
     {% if status %}<div class="advisory-status {{'advisory-hit' if status=='命中' else ''}}" role="status">
       {% if status=='命中' %}<strong>{{package.name}} {{version}} 受这条漏洞影响</strong>
