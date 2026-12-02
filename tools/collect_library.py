@@ -120,9 +120,9 @@ def osv():
     return sorted(result,key=lambda a:a["id"]),dict(skips)
 
 
-def deps():
+def deps(pins_by_ecosystem=PINS):
     roots=[]; missing=[]
-    for eco,pins in PINS.items():
+    for eco,pins in pins_by_ecosystem.items():
         for name,version in pins.items():
             pkg=f"https://api.deps.dev/v3/systems/{eco.upper()}/packages/{quote(name,safe='')}"
             url=pkg+"/versions/"+quote(version,safe="")
@@ -130,6 +130,9 @@ def deps():
                 meta=fetch(url)
                 versions=fetch(pkg).get("versions",[])
                 graph=fetch(url+":dependencies")
+                if graph.get("error") or not graph.get("nodes") or any(node.get("errors") for node in graph["nodes"]):
+                    missing.append([url, "Dependency graph is incomplete"])
+                    continue
                 edges=[]
                 for edge in graph.get("edges",[]):
                     u,v=[graph["nodes"][edge[k]]["versionKey"] for k in ("fromNode","toNode")]
@@ -151,6 +154,22 @@ def deps():
     return roots,missing
 
 
+def nvd_record(c):
+    if c.get("vulnStatus") == "Rejected":
+        return None
+    desc=next((x["value"] for x in c.get("descriptions",[]) if x["lang"]=="en"),"")
+    ratings=c.get("metrics",{})
+    metrics=next((ratings[k] for k in ("cvssMetricV31","cvssMetricV30","cvssMetricV40","cvssMetricV2") if ratings.get(k)),[])
+    metric=min(metrics,key=lambda m:m.get("source")!="nvd@nist.gov") if metrics else {}
+    rules=[]
+    for group in c.get("configurations",[]):
+        for node in group.get("nodes",[]):
+            for x in node.get("cpeMatch",[]):
+                rules.append({k:v for k,v in x.items() if k not in ("matchCriteriaId",)})
+    return dict(id=c["id"],description=desc,score=metric.get("cvssData",{}).get("baseScore"),
+        source=metric.get("source"),published=c["published"],rules=rules)
+
+
 def nvd():
     base="https://services.nvd.nist.gov/rest/json/cves/2.0"
     end=datetime.now(timezone.utc)-timedelta(days=1)
@@ -162,18 +181,9 @@ def nvd():
         if i: time.sleep(7)
         for hit in fetch(base,**params).get("vulnerabilities",[]):
             c=hit["cve"]
-            if c.get("vulnStatus")=="Rejected": continue
-            desc=next((x["value"] for x in c.get("descriptions",[]) if x["lang"]=="en"),"")
-            ratings=c.get("metrics",{})
-            metrics=next((ratings[k] for k in ("cvssMetricV31","cvssMetricV30","cvssMetricV40","cvssMetricV2") if ratings.get(k)),[])
-            metric=min(metrics,key=lambda m:m.get("source")!="nvd@nist.gov") if metrics else {}
-            rules=[]
-            for group in c.get("configurations",[]):
-                for node in group.get("nodes",[]):
-                    for x in node.get("cpeMatch",[]):
-                        rules.append({k:v for k,v in x.items() if k not in ("matchCriteriaId",)})
-            result[c["id"]]=dict(id=c["id"],description=desc,score=metric.get("cvssData",{}).get("baseScore"),
-                source=metric.get("source"),published=c["published"],rules=rules)
+            record = nvd_record(c)
+            if record:
+                result[record["id"]] = record
     return list(result.values())
 
 
