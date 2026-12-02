@@ -1,7 +1,6 @@
 import io
 import os
 import re
-import uuid
 import pytest
 from backend.app import app
 from backend.library import classify,parse_pins,QUERIES
@@ -30,15 +29,13 @@ def test_library_end_to_end():
     response=c.post("/library/check",data={"upload":(io.BytesIO(xml),"pom.xml"),"format":"csv"})
     assert response.status_code==200 and "text/csv" in response.content_type and "命中" in response.get_data(as_text=True)
     assert c.post("/library/check",data={"pins":"foo>=3"}).status_code==400
-    page=c.get("/account").get_data(as_text=True)
-    token=re.search(r'name="_token" value="([^"]+)',page)[1]
-    response=c.post("/account",data={"op":"register","username":"test_"+uuid.uuid4().hex[:12],
-        "password":"test-long-password","_token":token},follow_redirects=True)
-    assert response.status_code==200 and "注册用户" in response.get_data(as_text=True)
-    token=re.search(r'name="_token" value="([^"]+)',response.get_data(as_text=True))[1]
-    assert c.post("/account/refresh-stats",data={"_token":token}).status_code==403
-    assert c.post("/library/check",data={"eco":"PyPI","pins":"django==3.2.9","save":"yes","_token":token}).status_code==200
-    assert "暂无保存记录" not in c.get("/account").get_data(as_text=True)
+
+
+def test_account_routes_removed():
+    client = app.test_client()
+    assert client.get("/account").status_code == 404
+    assert client.post("/account", data={"op": "login"}).status_code == 404
+    assert client.post("/account/refresh-stats").status_code == 404
 
 
 @pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")

@@ -1,5 +1,3 @@
-import os
-import secrets
 import pymysql
 from flask import Flask, jsonify
 from .catalog import connect
@@ -10,10 +8,6 @@ app.config["MAX_CONTENT_LENGTH"] = 262144
 from .library import library
 app.register_blueprint(site)
 app.register_blueprint(library)
-from .accounts import accounts
-app.register_blueprint(accounts)
-app.config.update(SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
-                  SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
 
 @app.get("/health")

@@ -473,9 +473,6 @@ def check():
             if f and f.filename:raw=f.read().decode("utf-8-sig")
             pins=parse_pins(raw,eco)
             result=scan(pins, recommendations)
-            if request.form.get("save")=="yes":
-                from .accounts import save_summary
-                save_summary(pins,result)
             if request.form.get("format")=="csv":
                 out=io.StringIO();w=csv.writer(out);w.writerow(("生态","包","版本","状态","公告","CVSS","修复端点"))
                 for row in result:
