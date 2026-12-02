@@ -28,3 +28,60 @@
 .advisory-status{margin-top:16px;padding:14px 16px;background:#eaf2ed;border-radius:8px}.advisory-hit{background:#faeee6}.advisory-status a{text-decoration:underline}
 .advisory-sources summary,.listed-versions summary{cursor:pointer}.advisory-sources summary{font-weight:700}
 .advisory-sources code,.advisory-sources li{overflow-wrap:anywhere}.listed-versions{margin-bottom:0;color:#52696c}#version-check{scroll-margin-top:16px}
+
+/* Shared surfaces and controls */
+:root { --ink:#162e36; --subtle:#526872; --line:#d6e2e4; --accent:#09675f; }
+body { background:#f3f7f8; color:var(--ink); }
+body > header { background:#fff; border-bottom:1px solid var(--line); }
+body > header nav, main { max-width:1160px; }
+body > header nav { gap:8px; padding-block:12px; }
+body > header nav a { color:#405660; padding:7px 11px; border-radius:8px; font-size:15px; }
+body > header nav a:hover, body > header nav a[aria-current] { background:#e2f2ee; color:#095b54; text-decoration:none; }
+body > header nav .brand { display:inline-flex; align-items:center; gap:10px; color:var(--ink); font-size:22px; padding-left:0; }
+.brand::before { content:""; width:30px; height:30px; border-radius:9px; background:radial-gradient(circle at 50% 50%,#92ead3 0 13%,transparent 15% 27%,#92ead3 29% 35%,transparent 37%),#104b50; }
+main { padding-top:30px; }
+button { font-size:15px; line-height:1.4; font-family:inherit; font-weight:650; background:var(--accent); border-radius:8px; }
+button:hover { background:#084f4a; }
+:focus-visible { outline:3px solid #1c95ad; outline-offset:3px; }
+input, select, textarea { font:inherit; border-color:#acbfc5; border-radius:8px; }
+.scroll { border:1px solid var(--line); border-radius:10px; }
+th { background:#e8eff1; }
+td, th { padding:10px 14px; }
+pre { background:#172e36; border-radius:9px; padding:14px 18px; color:#def4ec; }
+pre code { color:inherit; }
+h2 small { font-weight:500; }
+
+/* Package search */
+.search-hero { color:#f3fbfb; border:0; border-radius:20px; background:
+  repeating-radial-gradient(ellipse at 105% -40%, transparent 0 25px,rgba(168,230,221,.10) 26px 27px,transparent 28px 46px),
+  linear-gradient(110deg,#11343e,#154e51 75%,#196568); padding:clamp(22px,4vw,45px); }
+.search-hero h1 { font-size:clamp(30px,4vw,44px); letter-spacing:-.045em; }
+.search-hero > p { color:#d1e8e5; }
+.search-hero > p:last-child { margin:16px 0 0; }
+.search-hero a { color:#ccffed; }
+.lookup-form { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:12px; align-items:end; padding:18px; border-radius:12px; background:white; color:var(--ink); }
+.lookup-form label { font-size:13px; margin:0; }
+.lookup-form input, .lookup-form select { display:block; width:100%; margin-top:5px; padding:9px 10px; height:44px; background:white; font-size:15px; font-weight:400; }
+.lookup-form button { height:44px; }
+.package-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.package-list li { background:white; border:1px solid var(--line); border-radius:12px; }
+.package-list li:has(a:hover) { border-color:#77a99f; }
+.package-list a { height:100%; padding:17px 20px; text-decoration:none; }
+.package-list strong { color:var(--ink); }
+.package-list small { font-size:12px; letter-spacing:.025em; }
+.package-list .package-total { color:var(--accent); }
+.version-result > section, .dependency-fixes > section, .check-form { padding:clamp(16px,3vw,26px); margin-bottom:18px; border:1px solid var(--line); border-radius:14px; background:white; }
+.version-result > section, .dependency-fixes > section { border-left:4px solid #27977b; }
+.version-result > section h2, .dependency-fixes h3 { margin-top:0; }
+.version-result article { background:white; padding:16px 20px; border-color:var(--line); }
+.check-form input[type=file] { display:block; margin:12px 0; max-width:100%; }
+.check-form button { margin:4px 4px 4px 0; }
+@media(max-width:780px) { .lookup-form { grid-template-columns:1fr 1fr; } }
+@media(max-width:600px) {
+  body > header nav { gap:2px; }
+  body > header nav a { padding:5px 7px; font-size:14px; }
+  body > header nav .brand { width:100%; }
+  .package-list { grid-template-columns:1fr; }
+  .lookup-form { grid-template-columns:1fr; padding:14px; }
+  main { padding-top:20px; }
+}
