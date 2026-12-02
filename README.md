@@ -27,7 +27,11 @@ bash .devcontainer/start.sh
 
 `python -m backend.library_db` 加载固定快照。相同快照会跳过重复导入。`python -m tools.collect_library` 可重新采集。`python -m pytest -q` 在云端运行测试。`python -m tools.verify_library` 重跑全量真实关联索引实验。`python -m tools.benchmark build/benchmark.json` 重跑独立的百万行合成实验。
 
-## 提交材料
+## 生成课程提交材料
+
+在 GitHub Actions 的 [Verify course submission](https://github.com/xiaomaodie/VulnLensDB/actions/workflows/course-check.yml) 中打开目标提交最近一次通过的运行，下载 `VulnLensDB-submission`。产物包含从同一提交和真实快照生成的 Word、PPT、PDF 和源码 ZIP。报告封面、人工复核、联系方式、签字和个人贡献须按实际填写。下面的仓库内文件是先前的演示版本。
+
+## 历史提交材料
 
 - [课程报告 Word](submission/VulnLensDB-report.docx) · [PDF](submission/VulnLensDB-report.pdf)
 - [答辩演示 PowerPoint](submission/VulnLensDB-defense.pptx) · [PDF](submission/VulnLensDB-defense.pdf)

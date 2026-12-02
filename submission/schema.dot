@@ -1,0 +1,16 @@
+digraph schema {
+  graph [rankdir=LR, bgcolor=white, pad=0.15, nodesep=0.24, ranksep=0.45];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf2f4", color="#526e74", fontname="DejaVu Sans"];
+  edge [color="#526e74", fontname="DejaVu Sans", fontsize=10, label="1:N"];
+  lib_package -> {lib_release lib_affected lib_profile lib_edge};
+  lib_package -> lib_stats [label="1:1"];
+  lib_advisory -> {lib_alias lib_affected};
+  lib_affected -> lib_span;
+  lib_alias -> lib_nvd [label="CVE", style=dashed];
+  lib_nvd -> lib_cpe;
+  lib_project -> lib_check;
+  lib_project -> lib_profile;
+  lib_profile -> lib_edge;
+  course_account -> course_scan;
+  lib_batch [label="lib_batch / snapshot"];
+}

@@ -1,0 +1,14 @@
+digraph architecture {
+  graph [rankdir=LR, bgcolor=white, pad=0.2, nodesep=0.22, ranksep=0.42];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf2f4", color="#526e74", fontname="DejaVu Sans"];
+  browser [label="Browser"];
+  proxy [label="Codespaces HTTPS"];
+  app [label="Flask / Jinja\nSearch, advisory, check\nReports, accounts, help"];
+  mysql [label="MySQL 8 / InnoDB"];
+  sources [label="OSV, NVD, deps.dev"];
+  collector [label="Python collector"];
+  snapshot [label="Frozen snapshot"];
+  importer [label="Transactional import"];
+  browser -> proxy -> app -> mysql;
+  sources -> collector -> snapshot -> importer -> mysql;
+}

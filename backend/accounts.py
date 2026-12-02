@@ -4,7 +4,6 @@ import getpass
 import hmac
 import re
 import secrets
-import sys
 
 import pymysql
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
@@ -86,21 +85,33 @@ def save_summary(pins,result):
         db.commit()
 
 
-@accounts.post("/account/refresh-stats")
-def refresh():
-    require_token()
-    if not user() or user()["role"]!="admin":abort(403)
-    with connect() as db,db.cursor() as cur:
-        refresh_stats(cur);db.commit()
-    return redirect(url_for("library.reports"))
+@accounts.get("/account/data-audit")
+def data_audit():
+    if not user() or user()["role"] != "admin":
+        abort(403)
+    batch = rows("SELECT fingerprint,collected FROM lib_batch WHERE id=1")[0]
+    totals = rows("""SELECT (SELECT COUNT(*) FROM lib_advisory) AS advisories,
+        (SELECT COUNT(*) FROM lib_package) AS packages,
+        (SELECT COUNT(*) FROM lib_edge) AS edges,
+        (SELECT COUNT(*) FROM lib_nvd) AS nvd""")[0]
+    return render_template("data_audit.html", batch=batch, totals=totals)
 
 
-if __name__=="__main__":
-    if len(sys.argv)!=2 or not re.fullmatch(r"[A-Za-z0-9_.-]{3,48}",sys.argv[1]):
-        raise SystemExit("Usage: python -m backend.accounts ADMIN_USERNAME")
-    password=getpass.getpass("New administrator password: ")
-    if not 12<=len(password)<=200:raise SystemExit("Use 12–200 characters")
-    with connect() as db,db.cursor() as c:
-        c.execute("INSERT INTO course_account(username,password_hash,role) VALUES (%s,%s,'admin')",
-                  (sys.argv[1],generate_password_hash(password)))
+def main():
+    parser = argparse.ArgumentParser(description="Create a course test account")
+    parser.add_argument("username")
+    parser.add_argument("--role", choices=("member", "admin"), default="admin")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,48}", args.username):
+        parser.error("Use a 3–48 character account name")
+    password = getpass.getpass("New account password: ")
+    if not 12 <= len(password) <= 200:
+        parser.error("Use a 12–200 character password")
+    with connect() as db, db.cursor() as cursor:
+        cursor.execute("INSERT INTO course_account(username,password_hash,role) VALUES (%s,%s,%s)",
+                       (args.username, generate_password_hash(password), args.role))
         db.commit()
+
+
+if __name__ == "__main__":
+    main()

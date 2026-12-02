@@ -21,7 +21,9 @@ def test_library_end_to_end():
     c=app.test_client()
     assert "去重公告" in c.get("/library").get_data(as_text=True)
     page=c.get("/library/advisory/CVE-2021-44228").get_data(as_text=True)
-    assert "log4j-core" in page and "CPE" in page and "versionEndExcluding" in page
+    assert "log4j-core" in page and "NVD" in page
+    nvd = c.get("/library/nvd/CVE-2021-44228").get_data(as_text=True)
+    assert "versionEndExcluding" in nvd
     for key in QUERIES:assert c.get("/library/reports",query_string={"view":key}).status_code==200
     assert c.get("/library/sources").status_code==200
     assert c.get("/library?eco=Go&sort=score&page=2").status_code==200
@@ -110,7 +112,7 @@ def test_package_versions_show_matching_release_counts():
     with app.test_client() as client:
         path = "/packages/PyPI/pillow"
         filtered = client.get(path, query_string={"show": "affected"}).get_data(as_text=True)
-        assert "版本与漏洞" in filtered and "只看有命中的版本" in filtered
+        assert "版本与漏洞" in filtered and "只看有已知问题的版本" in filtered
         assert "show=affected" in filtered and "/package-results/PyPI/pillow?" in filtered
         assert not re.search(r"<td>0 \u6761(?:</td>|<small)", filtered)
         selected = client.get(path, query_string={"version": "10.3.0"}).get_data(as_text=True)
@@ -132,7 +134,7 @@ def test_advisory_shows_actionable_fix_and_version_result():
     assert "Pillow 处理 FlashPix 图片时可能执行恶意代码" in page
     assert "pillow 12.3.0 受这条漏洞影响" in page and "13.0.0" in page
     assert "<summary>原始公告与数据来源</summary>" in page
-    assert "pillow 13.0.0 未命中这条公告" in fixed.get_data(as_text=True)
+    assert "pillow 13.0.0 未被这条公告列为受影响版本" in fixed.get_data(as_text=True)
 
 @pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
 def test_package_version_uses_separate_results_page():
@@ -147,3 +149,58 @@ def test_package_version_uses_separate_results_page():
         assert "12.3.0 有" in body and "修复这个问题的版本" in body
         assert 'href="/packages/PyPI/pillow?show=affected&amp;page=2#versions"' in body
         assert 'id="versions"' not in body
+
+
+@pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
+def test_member_history_and_admin_audit(monkeypatch):
+    import secrets
+    from backend.catalog import connect
+
+    monkeypatch.setitem(app.config, "SECRET_KEY", "isolated-test-key")
+    names = ["test-" + secrets.token_hex(8) for _ in range(2)]
+    password = "temporary-fixture-password"
+    try:
+        with app.test_client() as client:
+            client.get("/account")
+            with client.session_transaction() as state:
+                nonce = state["_token"]
+            registered = client.post("/account", data=dict(op="register", username=names[0],
+                                     password=password, _token=nonce), follow_redirects=True)
+            assert "注册用户" in registered.get_data(as_text=True)
+            assert client.get("/account/data-audit").status_code == 403
+            with client.session_transaction() as state:
+                nonce = state["_token"]
+            saved = client.post("/library/check", data=dict(pins="django==3.2.9",
+                                save="yes", _token=nonce))
+            assert saved.status_code == 200
+            assert "已保存到" in saved.get_data(as_text=True)
+
+        from werkzeug.security import generate_password_hash
+        with connect() as db, db.cursor() as cursor:
+            cursor.execute("INSERT INTO course_account(username,password_hash,role) VALUES (%s,%s,'admin')",
+                           (names[1], generate_password_hash(password)))
+            db.commit()
+        with app.test_client() as client:
+            client.get("/account")
+            with client.session_transaction() as state:
+                nonce = state["_token"]
+            assert client.post("/account", data=dict(op="login", username=names[1],
+                               password=password, _token=nonce)).status_code == 302
+            audit = client.get("/account/data-audit")
+            assert audit.status_code == 200 and "快照指纹" in audit.get_data(as_text=True)
+    finally:
+        with connect() as db, db.cursor() as cursor:
+            cursor.execute("DELETE s FROM course_scan s JOIN course_account a ON a.id=s.account_id "
+                           "WHERE a.username IN (%s,%s)", names)
+            cursor.execute("DELETE FROM course_account WHERE username IN (%s,%s)", names)
+            db.commit()
+
+
+@pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
+def test_dependency_search_opens_a_sample():
+    with app.test_client() as client:
+        source = client.get("/library/sources?q=requests&version=2.31.0").get_data(as_text=True)
+        assert "/package-results/PyPI/requests?version=2.31.0#dependency-results" in source
+        result = client.get("/package-results/PyPI/requests?version=2.31.0").get_data(as_text=True)
+        assert "依赖里有哪些安全问题" in result and "urllib3" in result
+        assert "已检查" in result

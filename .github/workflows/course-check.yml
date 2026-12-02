@@ -35,10 +35,40 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m backend.catalog
       - run: python -m backend.library_db
-      - run: python -m pytest -q
+      - run: mkdir -p build/screens
+      - run: python -m pytest -q --junitxml=build/tests.xml
       - run: python -m tools.verify_library
-      - run: git archive --format=zip --prefix=VulnLensDB/ --output=VulnLensDB-source.zip HEAD
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y pandoc graphviz libreoffice-writer libreoffice-impress fonts-noto-cjk poppler-utils
+          python -m pip install python-docx playwright
+          python -m playwright install --with-deps chromium
+      - run: |
+          python -m flask --app backend.app run --host 127.0.0.1 --port 5001 >build/flask.log 2>&1 &
+          python -m tools.course_evidence
+          dot -Tpng submission/schema.dot -o build/screens/schema.png
+          dot -Tpng submission/architecture.dot -o build/screens/architecture.png
+      - run: |
+          python -m tools.course_package
+          libreoffice -env:UserInstallation=file:///tmp/vulnlens-render --headless --convert-to pdf --outdir build/course build/course/VulnLensDB-report.docx build/course/VulnLensDB-defense.pptx
+          mkdir -p build/preview
+          pdftoppm -r 80 -png build/course/VulnLensDB-report.pdf build/preview/report
+          pdftoppm -r 80 -png build/course/VulnLensDB-defense.pdf build/preview/defense
+          pdfinfo build/course/VulnLensDB-report.pdf | grep Pages
+          python -m tools.course_package bundle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VulnLensDB-evidence
+          path: |
+            build/tests.xml
+            build/*evidence.json
+            build/http-metrics.json
+            build/flask.log
+            build/screens/
+            build/preview/
       - uses: actions/upload-artifact@v4
         with:
-          name: VulnLensDB-source
-          path: VulnLensDB-source.zip
+          name: VulnLensDB-submission
+          path: build/course/
+          if-no-files-found: error
