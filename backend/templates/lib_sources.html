@@ -1,1 +1,30 @@
-{% extends "base.html" %}{% block body %}<h1>来源与覆盖范围</h1><p>采集时间 {{manifest.collected}}。OSV 处理 {{manifest.ecosystems|join('、')}} 生态压缩包；排除已撤回记录与 MAL 编号。deps.dev 采集 {{manifest.dependency_roots}} 个根版本的解析图。NVD 含定向 CVE 与独立时间窗口样本，共 {{manifest.nvd_records}} 条。</p><h2>项目画像与来源</h2><div class="scroll"><table><tr><th>根版本</th><th>源码项目</th><th>Scorecard</th><th>评分日期</th><th>版本数</th><th>样本下游包数</th></tr>{% for r in profiles %}<tr><td><a href="{{r.evidence_url}}">{{r.ecosystem}} / {{r.name}} {{r.version}}</a></td><td>{% if r.url %}<a href="{{r.url}}">{{r.project_key}}</a>{% else %}缺失{% endif %}</td><td>{{r.score if r.score is not none else '缺失'}}</td><td>{{r.assessed or '缺失'}}</td><td>{{r.releases}}</td><td>{{r.dependents}}</td></tr>{% endfor %}</table></div><h2>复现与帮助</h2><p>需要核对原始资料时，可以<a href="/library">浏览本站收录的安全公告</a>，按编号、包名或年份查找。Log4j 示例可同时查看 OSV 区间与 NVD 产品配置。依赖体检接受固定版本文本或直接依赖 POM。统计页可展开实际 SQL。</p><p><a href="/library/advisory/CVE-2021-44228">查看 Log4j 双源案例</a> · <a href="/sample">查看三条公告的教学样本</a></p>{% endblock %}
+{% extends "base.html" %}{% block body %}<h1>查询软件包依赖</h1>
+<p>输入包名的一部分，找到已收录的版本，然后查看它用到的依赖是否有已知安全问题。</p>
+<form action="{{ url_for('library.sources') }}">
+  <div class="package-search">
+    <div><label for="dep-q">软件包名称</label><input id="dep-q" name="q" maxlength="730" value="{{ query }}" placeholder="输入包名的一部分"></div>
+    <div><label for="dep-version">版本号（选填）</label><input id="dep-version" name="version" maxlength="240" value="{{ version }}"></div>
+    <button>搜索依赖</button>
+  </div>
+</form>
+<h2>已收录的依赖样本（{{ profiles|length }} 个版本）</h2>
+{% if not profiles %}
+<p>暂未收录与搜索条件匹配的依赖关系。<a href="{{ url_for('library.check') }}">上传自己的依赖清单</a>，可以检查里面列出的版本。</p>
+{% endif %}
+{% if profiles %}
+<div class="scroll">
+<table>
+  <thead><tr><th scope="col">软件包</th><th scope="col">版本</th><th scope="col">安全检查</th></tr></thead>
+  <tbody>
+  {% for r in profiles %}
+    <tr><td>{{ r.ecosystem }} / {{ r.name }}</td><td>{{ r.version }}</td>
+      <td><a href="{{ url_for('library.package_version',eco=r.ecosystem,name=r.name,version=r.version,_anchor='dependency-results') }}">查看依赖安全结果</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<details>
+<summary>来源与覆盖范围</summary>
+<p>采集时间 {{manifest.collected}}。OSV 处理 {{manifest.ecosystems|join('、')}} 生态压缩包；排除已撤回记录与 MAL 编号。deps.dev 采集 {{manifest.dependency_roots}} 个根版本的解析图。NVD 含定向 CVE 与独立时间窗口样本，共 {{manifest.nvd_records}} 条。</p><h2>项目画像与来源</h2><div class="scroll"><table><tr><th>根版本</th><th>源码项目</th><th>Scorecard</th><th>评分日期</th><th>版本数</th><th>样本下游包数</th></tr>{% for r in profiles %}<tr><td><a href="{{r.evidence_url}}">{{r.ecosystem}} / {{r.name}} {{r.version}}</a></td><td>{% if r.url %}<a href="{{r.url}}">{{r.project_key}}</a>{% else %}缺失{% endif %}</td><td>{{r.score if r.score is not none else '缺失'}}</td><td>{{r.assessed or '缺失'}}</td><td>{{r.releases}}</td><td>{{r.dependents}}</td></tr>{% endfor %}</table></div><h2>复现与帮助</h2><p>需要核对原始资料时，可以<a href="/library">浏览本站收录的安全公告</a>，按编号、包名或年份查找。Log4j 示例可同时查看 OSV 区间与 NVD 产品配置。依赖体检接受固定版本文本或直接依赖 POM。统计页可展开实际 SQL。</p><p><a href="/library/advisory/CVE-2021-44228">查看 Log4j 双源案例</a> · <a href="/sample">查看三条公告的教学样本</a></p></details>
+{% endblock %}

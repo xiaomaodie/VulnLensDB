@@ -46,7 +46,7 @@
     {% endif %}
   </section>
   {% endif %}
-  <h2>{% if selected.hits %}{{ version }} 有 {{ selected.hits|length }} 个已知安全问题{% else %}暂未发现影响 {{ version }} 的已知安全问题{% endif %}</h2>
+  <h2>{% if selected.hits %}{{ version }} 有 {{ selected.hits|length }} 个自身的已知安全问题{% else %}该版本自身暂未查到已知安全问题{% endif %}</h2>
 
   {% for item in selected.hits %}
   <article><div><small>{{ item.id }}</small><h3><a href="{{ url_for('library.advisory',aid=item.id,package=package.id,version=version) }}">{{ item.title }}</a></h3>
@@ -58,6 +58,46 @@
     <ul>{% for item in selected.uncertain %}<li><a href="{{ url_for('library.advisory',aid=item.id,package=package.id,version=version) }}">{{ item.title }}</a></li>{% endfor %}</ul>
   </details>
   {% endif %}
+  <section id="dependency-results" aria-labelledby="dependency-heading">
+    <h2 id="dependency-heading">依赖里有哪些安全问题？</h2>
+    {% if dependencies is none %}
+      <p>本站暂未收录这个版本的依赖关系。你可以上传自己的依赖清单来检查。</p>
+      <p><a href="{{ url_for('library.check') }}">检查项目依赖清单</a> · <a href="{{ url_for('library.sources') }}">查询已收录的依赖样本</a></p>
+    {% elif not dependencies %}
+      <p>这份依赖记录里没有列出其他软件包。</p>
+    {% else %}
+      {% set affected = dependencies | selectattr('hits') | list %}
+      {% set unresolved = dependencies | selectattr('uncertain') | list %}
+      {% set clear = dependencies | rejectattr('hits') | rejectattr('uncertain') | list %}
+      <p>已检查 {{ dependencies|length }} 个依赖版本，其中 {{ affected|length }} 个有已知安全问题，{{ unresolved|length }} 个还有待核实的问题。结果基于本站收录的依赖关系和安全公告。</p>
+      {% for dep in dependencies if dep.hits or dep.uncertain %}
+      <article>
+        <div>
+          <h3><a href="{{ url_for('library.package_version',eco=dep.ecosystem,name=dep.name,version=dep.version) }}">{{ dep.name }} {{ dep.version }}</a></h3>
+          <p>{{ '直接依赖' if dep.direct else '间接依赖' }}</p>
+          <ul>
+          {% for hit in dep.hits %}
+            <li><a href="{{ url_for('library.advisory',aid=hit.id) }}">{{ hit.id }}</a>
+              {% if hit.score is not none %} · CVSS {{ hit.score }}{% endif %}
+              {% if hit.fixed %} · 公告标注的修复版本 {{ hit.fixed }}{% else %} · 暂未查到修复版本{% endif %}
+            </li>
+          {% endfor %}
+          {% for id in dep.uncertain %}
+            <li><a href="{{ url_for('library.advisory',aid=id) }}">{{ id }}</a> · 暂时无法判断这个版本是否受影响</li>
+          {% endfor %}
+          </ul>
+          {% if dep.hits %}<a href="{{ url_for('library.package_version',eco=dep.ecosystem,name=dep.name,version=dep.version) }}">查看依赖的修复建议</a>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+      {% if clear %}
+      <details>
+        <summary>查看 {{ clear|length }} 个暂未查到已知安全问题的依赖版本</summary>
+        <ul>{% for dep in clear %}<li>{{ dep.name }} {{ dep.version }} · {{ '直接依赖' if dep.direct else '间接依赖' }}</li>{% endfor %}</ul>
+      </details>
+      {% endif %}
+    {% endif %}
+  </section>
 {% endif %}
 </section>
 {% endblock %}

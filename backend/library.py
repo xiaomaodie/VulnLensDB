@@ -241,6 +241,31 @@ def upgrade_advice(eco, package, version, selected, advisories):
     return best
 
 
+def dependency_findings(package_id, version):
+    profile = rows("""SELECT version FROM lib_profile WHERE package_id=%s""", (package_id,))
+    if not profile or profile[0]["version"] != version:
+        return None
+
+    dependencies = rows("""SELECT p.ecosystem,p.name,e.child_version AS version,
+            MAX(e.parent_id=e.root_id AND e.parent_version=%s) AS direct
+        FROM lib_edge e JOIN lib_package p ON p.id=e.child_id
+        WHERE e.root_id=%s AND NOT (e.child_id=e.root_id AND e.child_version=%s)
+        GROUP BY p.ecosystem,p.name,e.child_version
+        ORDER BY direct DESC,p.name,e.child_version""", (version, package_id, version))
+    if not dependencies:
+        return []
+
+    by_version = {(d["ecosystem"], d["name"], d["version"]): dict(d, hits=[], uncertain=[])
+                  for d in dependencies}
+    for eco, name, child_version, status, advisory, score, fixed in scan(by_version):
+        dependency = by_version[eco, name, child_version]
+        if status == "命中":
+            dependency["hits"].append(dict(id=advisory, score=score, fixed=fixed))
+        elif status == "待核对":
+            dependency["uncertain"].append(advisory)
+    return list(by_version.values())
+
+
 def render_package_version(eco, package, version):
     error = None
     selected = None
@@ -257,6 +282,7 @@ def render_package_version(eco, package, version):
     return render_template("package_version.html", package=package, eco=eco,
                            ecosystem_label=PACKAGE_LABELS[eco],
                            version=version, error=error, selected=selected, advice=advice,
+                           dependencies=dependency_findings(package["id"], version) if not error else None,
                            show=request.args.get("show", ""),
                            page=request.args.get("page", 1, type=int)), 400 if error else 200
 
@@ -538,7 +564,14 @@ def sources():
     profiles=rows("""SELECT p.ecosystem,p.name,f.version,f.evidence_url,f.project_key,j.url,j.score,j.assessed,
           s.releases,s.dependents FROM lib_profile f JOIN lib_package p ON p.id=f.package_id
           JOIN lib_stats s ON s.package_id=p.id LEFT JOIN lib_project j ON j.project_key=f.project_key ORDER BY p.ecosystem,p.name""")
-    return render_template("lib_sources.html",manifest=json.loads(m["manifest"]),profiles=profiles)
+    query = request.args.get("q", "").strip()[:730]
+    version = request.args.get("version", "").strip()[:240]
+    matches = [profile for profile in profiles
+               if query.lower() in profile["name"].lower()
+               or normalize(profile["ecosystem"], query).lower() in profile["name"].lower()]
+    matches = [profile for profile in matches if not version or profile["version"] == version]
+    return render_template("lib_sources.html", manifest=json.loads(m["manifest"]),
+                           profiles=matches, query=query, version=version)
 
 
 @library.get("/library/nvd/<cve>")
