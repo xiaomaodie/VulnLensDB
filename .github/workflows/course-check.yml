@@ -1,0 +1,44 @@
+name: Verify course submission
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: vulnlens
+      DB_USER: vulnlens
+      DB_PASSWORD: ci-temporary-only
+      VULNLENS_SECRET_KEY: ci-temporary-only
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: vulnlens
+          MYSQL_USER: vulnlens
+          MYSQL_PASSWORD: ci-temporary-only
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: [3306:3306]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s --health-retries 30 --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m backend.catalog
+      - run: python -m backend.library_db
+      - run: python -m pytest -q
+      - run: python -m tools.verify_library
+      - run: git archive --format=zip --prefix=VulnLensDB/ --output=VulnLensDB-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VulnLensDB-source
+          path: VulnLensDB-source.zip

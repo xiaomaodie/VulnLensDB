@@ -67,3 +67,13 @@ CREATE TABLE IF NOT EXISTS course_scan (
  components INT NOT NULL,findings INT NOT NULL,uncertain INT NOT NULL,
  FOREIGN KEY(account_id) REFERENCES course_account(id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS course_account (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(48) UNIQUE NOT NULL,
+ password_hash VARCHAR(255) NOT NULL, role ENUM('member','admin') NOT NULL DEFAULT 'member'
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS course_scan (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, account_id BIGINT NOT NULL,
+ created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ components INT NOT NULL, findings INT NOT NULL, uncertain INT NOT NULL,
+ KEY account_history(account_id,id), FOREIGN KEY(account_id) REFERENCES course_account(id)
+) ENGINE=InnoDB;

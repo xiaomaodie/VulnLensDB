@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}使用帮助{% endblock %}
+{% block body %}
+<h1>VulnLensDB 使用帮助</h1>
+<p>VulnLensDB 是数据库系统课程项目，用于查询开源软件包及其依赖中的已知漏洞。</p>
+<h2>怎么查</h2>
+<ol>
+  <li><a href="/">查软件包</a>：输入 <code>pillow</code>，选 PyPI，查看 <code>12.3.0</code> 的检查结果与修复建议。</li>
+  <li><a href="/library">浏览公告</a>：可组合包名、生态、严重程度和年份条件。比如搜索 <code>CVE-2021-44228</code>，然后打开详情核对版本范围和原始来源。</li>
+  <li><a href="/library/sources?q=requests">查询软件包依赖</a>：检查当前快照中已解析的直接与间接依赖。例如 <code>requests 2.31.0</code>。</li>
+  <li><a href="/library/check">检查项目依赖</a>：粘贴 <code>django==3.2.9</code> 等固定版本，或上传 UTF-8 的 requirements.txt 或 pom.xml。每次最多 100 项。</li>
+</ol>
+<h2>怎样理解结果</h2>
+<dl>
+  <dt>受影响版本</dt><dd>公告中列出或落入受影响区间的软件版本。</dd>
+  <dt>修复版本</dt><dd>公告标注修复问题的版本。升级建议会结合所收录的其他公告。</dd>
+  <dt>CVSS</dt><dd>漏洞严重度评分，范围为 0–10。</dd>
+  <dt>暂时无法判断</dt><dd>当前记录缺少明确的版本信息，或对应版本无法可靠比较。</dd>
+</dl>
+<h2>数据版本与下载</h2>
+<p><a href="/library/sources">查看采集日期与覆盖范围</a>。公告和版本范围来自 OSV，NVD 提供部分 CVE 的产品记录，deps.dev 提供依赖关系与项目数据。</p>
+<p>在浏览公告或依赖清单检查页选择导出 CSV。公告导出应用当前筛选条件，游客最多导出 100 条，登录后最多 1,000 条。登录后可保存检查摘要。</p>
+<h2>联系</h2>
+<p>{% if contact %}{{ contact }}{% else %}可通过<a href="https://github.com/xiaomaodie/VulnLensDB/issues">项目 GitHub Issues</a>报告问题。{% endif %}</p>
+{% endblock %}

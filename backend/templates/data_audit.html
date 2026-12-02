@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}核验数据批次{% endblock %}
+{% block body %}
+<h1>核验数据批次</h1>
+<p>采集时间（UTC）{{ batch.collected }}</p>
+<p>快照指纹 <code>{{ batch.fingerprint }}</code></p>
+<dl>
+  <dt>软件包</dt><dd>{{ totals.packages }}</dd>
+  <dt>漏洞公告</dt><dd>{{ totals.advisories }}</dd>
+  <dt>依赖关系</dt><dd>{{ totals.edges }}</dd>
+  <dt>NVD 补充记录</dt><dd>{{ totals.nvd }}</dd>
+</dl>
+{% endblock %}

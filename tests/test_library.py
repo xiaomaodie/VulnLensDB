@@ -31,11 +31,24 @@ def test_library_end_to_end():
     assert c.post("/library/check",data={"pins":"foo>=3"}).status_code==400
 
 
-def test_account_routes_removed():
-    client = app.test_client()
-    assert client.get("/account").status_code == 404
-    assert client.post("/account", data={"op": "login"}).status_code == 404
-    assert client.post("/account/refresh-stats").status_code == 404
+def test_account_role_is_checked_on_the_server(monkeypatch):
+    monkeypatch.setitem(app.config, "SECRET_KEY", "isolated-test-key")
+    with app.test_client() as client:
+        assert client.get("/account").status_code == 200
+        assert client.post("/account", data={"op": "login"}).status_code == 400
+        assert client.get("/account/data-audit").status_code == 403
+        assert client.post("/library/check", data={"save": "yes"}).status_code == 403
+        assert client.get("/help").status_code == 200
+
+
+@pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
+def test_advisory_csv_matches_current_filters():
+    with app.test_client() as client:
+        response = client.get("/library", query_string=dict(q="CVE-2021-44228", eco="Maven", format="csv"))
+    assert response.status_code == 200
+    assert response.mimetype == "text/csv"
+    assert "公告编号" in response.get_data(as_text=True)
+    assert "log4j" in response.get_data(as_text=True).lower()
 
 
 @pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
@@ -84,7 +97,7 @@ def test_package_home_and_version_check():
         assert 'id="releases"' in detail and "版本与漏洞" in detail
         check_page = client.get(links.packages[0], query_string={"version": "10.3.0"})
         assert check_page.status_code == 200
-        assert re.search(r"10\.3\.0 命中 [0-9]+ 条公告", check_page.get_data(as_text=True))
+        assert re.search(r"10\.3\.0 有 [0-9]+ 个自身的已知安全问题", check_page.get_data(as_text=True))
         assert client.get(links.packages[0], query_string={"version": ">>"}).status_code == 400
         assert client.get("/library", query_string={"q": "44228"}).status_code == 200
 
@@ -104,8 +117,8 @@ def test_package_versions_show_matching_release_counts():
         package_id = rows("SELECT id FROM lib_package WHERE ecosystem='PyPI' AND name='pillow'")[0]["id"]
         result = release_findings("PyPI", "10.3.0", package_advisories(package_id))
         assert sum(result["counts"].values()) == len(result["hits"]) > 0
-        assert f"10.3.0 命中 {len(result['hits'])} 条公告" in selected
-        assert "本区间修复版本" in selected
+        assert f"10.3.0 有 {len(result['hits'])} 个自身的已知安全问题" in selected
+        assert "修复这个问题的版本" in selected
 
 
 @pytest.mark.skipif(not os.getenv("DB_PASSWORD"), reason="requires MySQL snapshot")
@@ -131,6 +144,6 @@ def test_package_version_uses_separate_results_page():
                             query_string={"version": "12.3.0", "show": "affected", "page": 2})
         assert result.status_code == 200
         body = result.get_data(as_text=True)
-        assert "12.3.0 命中" in body and "本区间修复版本" in body
+        assert "12.3.0 有" in body and "修复这个问题的版本" in body
         assert 'href="/packages/PyPI/pillow?show=affected&amp;page=2#versions"' in body
         assert 'id="versions"' not in body

@@ -339,6 +339,7 @@ def catalog():
     term=request.args.get("q","").strip()[:150]
     eco=request.args.get("eco",""); level=request.args.get("level",""); year=request.args.get("year","")
     order=request.args.get("sort","new")
+    export = request.args.get("format") == "csv"
     if eco and eco not in ECOS or level and level not in LEVELS: abort(400)
     criteria=[];params=[]
     clause,values=keyword_clause(term)
@@ -354,8 +355,14 @@ def catalog():
     total=rows("SELECT COUNT(*) n FROM lib_advisory a"+cond,params)[0]["n"]
     page=max(1,min(request.args.get("page",1,type=int),(total+24)//25))
     ordering="a.score DESC,a.published DESC,a.id" if order=="score" else "a.published DESC,a.id"
-    entries=rows("SELECT a.id,a.title,a.published,a.score,a.severity FROM lib_advisory a"+cond+
-                 " ORDER BY "+ordering+" LIMIT 25 OFFSET %s",params+[(page-1)*25])
+    selection = "SELECT a.id,a.title,a.published,a.score,a.severity FROM lib_advisory a" + cond + " ORDER BY " + ordering
+    if export:
+        from .accounts import user
+        limit = 1000 if user() else 100
+        records = rows(selection + " LIMIT %s", params + [limit])
+        return csv_download("advisories.csv", ("公告编号", "标题", "发布日期", "评分", "等级"),
+                            ((r["id"], r["title"], r["published"], r["score"], r["severity"]) for r in records))
+    entries = rows(selection + " LIMIT 25 OFFSET %s", params + [(page-1)*25])
     metrics=rows("""SELECT (SELECT COUNT(*) FROM lib_advisory) advisories,
         (SELECT COUNT(*) FROM lib_package) packages,(SELECT COUNT(*) FROM lib_span) spans,
         (SELECT COUNT(*) FROM lib_advisory a WHERE a.severity IN ('CRITICAL','HIGH') AND
@@ -485,28 +492,48 @@ def scan(pins, recommendations=None):
     return result
 
 
+def csv_download(filename, headers, records):
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(headers)
+    for record in records:
+        writer.writerow(["'" + value if isinstance(value, str) and
+                         value.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else value
+                         for value in record])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
 @library.route("/library/check",methods=["GET","POST"])
 def check():
     from defusedxml.common import DefusedXmlException
     from xml.etree.ElementTree import ParseError
     eco=request.form.get("eco","PyPI")
     raw=request.form.get("pins","django==3.2.9\ndjango==3.2.13");result=[];error=None
+    saved = False
     recommendations = {}
     if request.method=="POST":
+        from .accounts import require_token, save_summary, user
+        save = request.form.get("save") == "yes"
+        if save:
+            if not user():
+                abort(403)
+            require_token()
         try:
             if eco not in ECOS:raise ValueError("未知生态。")
             f=request.files.get("upload")
             if f and f.filename:raw=f.read().decode("utf-8-sig")
             pins=parse_pins(raw,eco)
             result=scan(pins, recommendations)
-            if request.form.get("format")=="csv":
-                out=io.StringIO();w=csv.writer(out);w.writerow(("生态","包","版本","状态","公告","CVSS","修复端点"))
-                for row in result:
-                    w.writerow(["'"+x if isinstance(x,str) and x.startswith(("=","+","-","@")) else x for x in row])
-                return Response("\ufeff"+out.getvalue(),mimetype="text/csv",headers={"Content-Disposition":"attachment; filename=dependency-report.csv"})
+            if request.form.get("format") == "csv":
+                return csv_download("dependency-report.csv",
+                    ("生态","包","版本","状态","公告","CVSS","修复版本"), result)
+            if save:
+                save_summary(pins, result)
+                saved = True
         except (ValueError,ParseError,DefusedXmlException,UnicodeError):
             error="请检查文件与版本格式。支持 UTF-8、固定版本、1 至 100 项。"
-    return render_template("library_check.html",eco=eco,ecos=ECOS,raw=raw,result=result,recommendations=recommendations,error=error),400 if error else 200
+    return render_template("library_check.html",eco=eco,ecos=ECOS,raw=raw,result=result,recommendations=recommendations,error=error,saved=saved),400 if error else 200
 
 
 QUERIES={

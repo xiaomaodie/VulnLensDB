@@ -1,6 +1,6 @@
 # VulnLensDB
 
-数据库系统课程项目。系统用 MySQL 8 整合 PyPI、Maven 和 Go 的 OSV 公告、NVD CVE 样本与 deps.dev 发行记录和依赖图。网页提供软件包搜索、逐版本漏洞查询、公告检索、依赖清单检查与统计。
+数据库系统课程项目。系统用 MySQL 8 整合 PyPI、Maven 和 Go 的 OSV 公告、NVD CVE 样本与 deps.dev 发行记录和依赖图。网页提供软件包搜索、逐版本漏洞查询、公告检索和 CSV 导出、依赖清单检查、统计，以及普通用户和管理员角色。
 
 ## 打开和运行
 
@@ -16,9 +16,9 @@ bash .devcontainer/start.sh
 
 ## 答辩演示
 
-1. 首页搜 **pillow**，选择 PyPI 的 Pillow。打开「只看有命中的版本」，点 **12.3.0** 查看公告、严重程度及已记录的修复版本。
-2. 从「公告目录」搜 `CVE-2021-44228`，查看 OSV 版本区间与 NVD 的产品配置，沿来源链接复核。
-3. 在「依赖检查」上传 UTF-8 的 `requirements.txt` 或固定版本的直接依赖 `pom.xml`，检查后导出 CSV。
+1. 首页搜 **pillow**，选择 PyPI 的 Pillow。按页面提示筛选有安全问题的版本，点 **12.3.0** 查看公告、严重程度及已记录的修复版本。
+2. 从「浏览公告」搜 `CVE-2021-44228`，查看 OSV 版本区间与 NVD 的产品配置，沿来源链接复核。
+3. 在「检查项目依赖」上传 UTF-8 的 `requirements.txt` 或固定版本的直接依赖 `pom.xml`，检查后导出 CSV。
 4. 在「统计查询」打开 Q6 下游依赖影响面和 Q9 Scorecard 分层，展开实际 SQL。
 
 ## 数据和验收
@@ -35,3 +35,27 @@ bash .devcontainer/start.sh
 - [扩展版实现说明](docs/implementation.md)
 
 报告保留了姓名、学号、组号和个人贡献栏。请在交课程平台前据实填写。
+
+## 登录与权限
+
+游客可直接查询，并导出最多 100 条公告。普通用户可在「登录」注册，并选择保存自己的检查摘要。登录后公告导出上限为 1,000 条。管理员另可核验数据批次，注册接口只能创建普通用户。
+
+在已初始化数据库的云端终端创建答辩测试账号，密码由终端交互输入：
+
+```bash
+python -m backend.accounts course-admin
+python -m backend.accounts course-member --role member
+```
+
+启动脚本自动生成独立的会话密钥。如用自定义服务启动，运行 `bash deploy/session-key.sh`，或通过秘密管理提供 `VULNLENS_SECRET_KEY`。登录应通过 HTTPS 使用。本机纯 HTTP 调试才使用 `VULNLENS_INSECURE_HTTP=1`。
+
+## 目录与维护
+
+- `backend/` Flask 路由、模板和数据导入。
+- `sql/` MySQL 建表及完整性约束。
+- `tools/` 数据采集和索引实验。
+- `tests/` 单元和集成测试。
+- `deploy/` 授权、备份、会话密钥初始化。
+- `data/library/` 固定采集快照。
+
+课程环境的导入账号用于重放快照。正式部署先用单独的维护账号执行导入，然后按 `deploy/grants.sql` 设置 Web 账号并通过环境变量传入连接配置。取证或更新前运行 `bash deploy/backup.sh` 备份，备份文件含登录相关资料时应保存在受控位置。建议每日备份，并在隔离的数据库演练恢复。
