@@ -38,6 +38,11 @@ jobs:
       - run: mkdir -p build/screens
       - run: python -m pytest -q --junitxml=build/tests.xml
       - run: python -m tools.verify_library
+      - name: Verify consistent MySQL backup
+        run: |
+          docker exec -e MYSQL_PWD="$DB_PASSWORD" ${{ job.services.mysql.id }} mysqldump \
+            --single-transaction --no-tablespaces --set-gtid-purged=OFF -u"$DB_USER" "$DB_NAME" > build/backup.sql
+          python -m tools.course_database_check build/backup.sql
       - run: |
           sudo apt-get update -qq
           sudo apt-get install -y pandoc graphviz libreoffice-writer libreoffice-impress fonts-noto-cjk poppler-utils
@@ -64,6 +69,7 @@ jobs:
             build/tests.xml
             build/*evidence.json
             build/http-metrics.json
+            build/database-check.json
             build/flask.log
             build/screens/
             build/preview/

@@ -14,8 +14,8 @@ OUT = BUILD / "course"
 
 
 def reference():
-    subprocess.run(["pandoc", "-o", str(BUILD / "reference.docx"),
-                    "--print-default-data-file=reference.docx"], check=True)
+    with (BUILD / "reference.docx").open("wb") as output:
+        subprocess.run(["pandoc", "--print-default-data-file=reference.docx"], stdout=output, check=True)
     doc = Document(BUILD / "reference.docx")
     for section in doc.sections:
         section.page_width = Cm(21)
@@ -37,6 +37,7 @@ def reference():
 def evidence_markdown():
     evidence = json.loads((BUILD / "library-evidence.json").read_text())
     metrics = json.loads((BUILD / "http-metrics.json").read_text())
+    database = json.loads((BUILD / "database-check.json").read_text())
     tests = ET.parse(BUILD / "tests.xml").findall(".//testcase")
     lines = [
         f"MySQL 实测版本为 {metrics['mysql']}。关键词检索在本次独立 CI 环境的平均服务响应耗时为 "
@@ -47,7 +48,10 @@ def evidence_markdown():
     ]
     for name, item in metrics["routes"].items():
         lines.append(f"| {name} | {len(item['samples_ms'])} | {item['mean_ms']} | {item['p95_ms']} |")
-    lines += ["", "## 运行结果与执行计划", "",
+    lines += ["", f"本次数据库连接的事务隔离级别为 {database['connection']['isolation']}。"
+              f"一致性备份完成，文件大小 {database['backup_bytes']:,} 字节，校验了 mysqldump 完成标记。"
+              "结构与约束核验见 database-check.json。",
+              "", "## 运行结果与执行计划", "",
               f"真实索引实验包含 {evidence['full_rows']:,} 条全量关联记录，前后返回同样的 {evidence['matched']} 行。"
               f"七次查询的中位数从 {evidence['before']['median_ms']} ms 变为 {evidence['after']['median_ms']} ms。",
               "", "![图 3-1　真实关联索引实验执行计划](build/screens/explain.png){ width=94% }",
@@ -65,8 +69,10 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     reference()
     source = Path("submission/course-report.md").read_text(encoding="utf-8")
-    (BUILD / "course-report.md").write_text(source.replace("<!-- RUN_EVIDENCE -->", evidence_markdown()),
-                                            encoding="utf-8")
+    metrics = json.loads((BUILD / "http-metrics.json").read_text())
+    source = source.replace("<!-- SEARCH_MEAN -->", str(metrics["routes"]["search"]["mean_ms"]))
+    source = source.replace("<!-- RUN_EVIDENCE -->", evidence_markdown())
+    (BUILD / "course-report.md").write_text(source, encoding="utf-8")
     subprocess.run(["pandoc", "--toc", "--reference-doc=build/reference.docx",
                     "build/course-report.md", "-o", str(OUT / "VulnLensDB-report.docx")], check=True)
     subprocess.run(["pandoc", "submission/course-defense.md", "-o", str(OUT / "VulnLensDB-defense.pptx")], check=True)
@@ -84,7 +90,7 @@ def bundle():
         for path in OUT.iterdir():
             if path.name != "VulnLensDB-source.zip":
                 archive.write(path, f"VulnLensDB/submission/{path.name}")
-        for path in (BUILD / "library-evidence.json", BUILD / "http-metrics.json", BUILD / "tests.xml"):
+        for path in (BUILD / "library-evidence.json", BUILD / "http-metrics.json", BUILD / "tests.xml", BUILD / "database-check.json"):
             archive.write(path, f"VulnLensDB/submission/evidence/{path.name}")
         for path in (BUILD / "screens").glob("*.png"):
             archive.write(path, f"VulnLensDB/submission/evidence/screens/{path.name}")
