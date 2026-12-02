@@ -1,0 +1,66 @@
+name: Record VulnLensDB demo
+on:
+  push:
+    branches: [course-demo-video]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: vulnlens
+      DB_USER: vulnlens
+      DB_PASSWORD: ci-temporary-only
+      VULNLENS_SECRET_KEY: ci-temporary-only
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: vulnlens
+          MYSQL_USER: vulnlens
+          MYSQL_PASSWORD: ci-temporary-only
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: [3306:3306]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s --health-retries 30 --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m backend.catalog
+      - run: python -m backend.library_db
+      - run: mkdir -p build/screens
+      - run: python -m tools.verify_library
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - run: |
+          python -m flask --app backend.app run --host 127.0.0.1 --port 5001 >build/flask.log 2>&1 &
+          python -m tools.record_course_demo
+          ffmpeg -hide_banner -loglevel error -i "$(find build/recording -name '*.webm' -print -quit)" \
+            -map 0:v:0 -an -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \
+            build/VulnLensDB-demo-zh.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration,size -of json build/VulnLensDB-demo-zh.mp4 | tee build/video-probe.json
+          ffmpeg -hide_banner -loglevel error -i build/VulnLensDB-demo-zh.mp4 \
+            -vf "fps=1/9,scale=400:-1,tile=4x4:padding=6:margin=6:color=0x11252a" -frames:v 1 build/video-preview.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VulnLensDB-demo-video
+          path: |
+            build/VulnLensDB-demo-zh.mp4
+            build/video-probe.json
+            build/video-preview.jpg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: demo-recording-diagnostics
+          path: build/flask.log
