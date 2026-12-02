@@ -2,21 +2,16 @@
 {% block title %}查软件包{% endblock %}
 {% block body %}
 {% set version = request.args.get("version", "")|trim %}
-<section class="package-hero">
+<section class="package-hero search-hero">
   <h1>查软件包</h1>
   <p>输入项目用到的软件包。如果知道版本号，也可以一起填写，选中软件包后就能看到安全问题和修复建议。</p>
-  <form action="{{ url_for('library.package_search') }}">
-    <label for="q">软件包名称</label>
-    <div class="package-search">
-      <input type="search" id="q" name="q" placeholder="例如 pillow、django 或 log4j" value="{{ q }}">
-      <select aria-label="软件生态" name="eco">
-        <option value="">所有生态</option>
-        {% for key, label in labels.items() %}<option value="{{ key }}" {% if eco==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
-      </select>
-      <button>搜索软件包</button>
-    </div>
-    <label for="package-version">正在使用的版本（选填）</label>
-    <input id="package-version" name="version" value="{{ version }}" maxlength="200" placeholder="例如 12.1.1">
+  <form class="lookup-form" action="{{ url_for('library.package_search') }}">
+    <label>软件包名称<input type="search" id="q" name="q" placeholder="例如 pillow 或 django" value="{{ q }}"></label>
+    <label>版本号（选填）<input id="package-version" name="version" value="{{ version }}" maxlength="200" placeholder="例如 12.1.1"></label>
+    <label>软件生态<select name="eco"><option value="">所有生态</option>
+      {% for key,label in labels.items() %}<option value="{{ key }}" {% if eco==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button>搜索软件包</button>
   </form>
   {% if not q %}<p class="package-examples">试试
     {% for ex in ['pillow','django','log4j'] %}<a href="{{ url_for('library.package_search',q=ex) }}">{{ ex }}</a>{% endfor %}
