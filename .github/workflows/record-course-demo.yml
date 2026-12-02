@@ -38,19 +38,30 @@ jobs:
       - run: mkdir -p build/screens
       - run: python -m tools.verify_library
       - run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg fonts-noto-cjk
-          python -m pip install playwright
-          python -m playwright install --with-deps chromium
+          python -m pip install playwright imageio-ffmpeg
+          python -m playwright install chromium
+          mkdir -p "$HOME/.local/share/fonts"
+          curl -fsSL --retry 3 --max-time 40 https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf -o "$HOME/.local/share/fonts/NotoSansCJKsc-Regular.otf"
+          fc-cache -f "$HOME/.local/share/fonts"
       - run: |
           python -m flask --app backend.app run --host 127.0.0.1 --port 5001 >build/flask.log 2>&1 &
           DEMO_PREFLIGHT=1 python -m tools.record_course_demo
           python -m tools.record_course_demo
-          ffmpeg -hide_banner -loglevel error -i "$(find build/recording -name '*.webm' -print -quit)" \
+          encoder="$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+          "$encoder" -hide_banner -loglevel error -i "$(find build/recording -name '*.webm' -print -quit)" \
             -map 0:v:0 -an -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \
             build/VulnLensDB-demo-zh.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height:format=duration,size -of json build/VulnLensDB-demo-zh.mp4 | tee build/video-probe.json
-          ffmpeg -hide_banner -loglevel error -i build/VulnLensDB-demo-zh.mp4 \
+          python - <<'PY' | tee build/video-probe.json
+          import json
+          import imageio_ffmpeg
+          stream = imageio_ffmpeg.read_frames("build/VulnLensDB-demo-zh.mp4")
+          info = next(stream)
+          next(stream)
+          stream.close()
+          assert info["size"] == (1600, 900) and info["duration"] > 100
+          print(json.dumps(info, indent=2))
+          PY
+          "$encoder" -hide_banner -loglevel error -i build/VulnLensDB-demo-zh.mp4 \
             -vf "fps=1/9,scale=400:-1,tile=4x4:padding=6:margin=6:color=0x11252a" -frames:v 1 build/video-preview.jpg
       - uses: actions/upload-artifact@v4
         with:
