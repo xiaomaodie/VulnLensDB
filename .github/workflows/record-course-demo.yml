@@ -44,6 +44,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - run: |
           python -m flask --app backend.app run --host 127.0.0.1 --port 5001 >build/flask.log 2>&1 &
+          DEMO_PREFLIGHT=1 python -m tools.record_course_demo
           python -m tools.record_course_demo
           ffmpeg -hide_banner -loglevel error -i "$(find build/recording -name '*.webm' -print -quit)" \
             -map 0:v:0 -an -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \

@@ -1,6 +1,7 @@
 """Record an interaction with the course snapshot in Chromium."""
 import html
 import json
+import os
 from pathlib import Path
 import time
 from urllib.request import urlopen
@@ -9,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:5001"
 BUILD = Path("build")
+PREFLIGHT = os.getenv("DEMO_PREFLIGHT") == "1"
 CAPTION = """
 () => {
   document.querySelector('#recording-caption')?.remove();
@@ -53,7 +55,8 @@ def change_caption(page, chapter, text):
 
 def cue(page, chapter, text, seconds=6):
     change_caption(page, chapter, text)
-    page.wait_for_timeout(seconds * 1000)
+    if not PREFLIGHT:
+        page.wait_for_timeout(seconds * 1000)
 
 
 def click(page, locator):
@@ -149,12 +152,15 @@ def record(page, summary):
     change_caption(page, chapter, "在公告目录搜索 CVE-2021-44228，核对 Log4j 的来源证据。")
     page.locator("#q").press_sequentially("CVE-2021-44228", delay=90)
     click(page, page.get_by_role("button", name="检索", exact=True))
-    result = page.locator('article h3 a').first
-    result.wait_for()
+    page.locator('article h3 a').first.wait_for()
     page.wait_for_timeout(1500)
-    click(page, result)
+    result = page.locator('article h3 a[href="/library/advisory/GHSA-jfh8-c2jp-5v3q"]')
+    if result.count() == 1:
+        click(page, result)
+    else:
+        open_path(page, "/library/advisory/CVE-2021-44228")
     cue(page, chapter, "OSV 公告给出受影响的软件包版本及修复版本。", 5)
-    nvd = page.get_by_role("link", name="查看完整产品记录", exact=False)
+    nvd = page.locator('a[href="/library/nvd/CVE-2021-44228"]')
     reveal(nvd)
     cue(page, chapter, "NVD 产品记录用于核对厂商、产品以及对应的版本条件。", 5)
     click(page, nvd)
@@ -186,8 +192,9 @@ def main():
     size = {"width": 1600, "height": 900}
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        context = browser.new_context(viewport=size, record_video_size=size,
-                                      record_video_dir=BUILD / "recording")
+        options = {} if PREFLIGHT else dict(record_video_size=size, record_video_dir=BUILD / "recording")
+        context = browser.new_context(viewport=size, **options)
+        context.set_default_timeout(10000)
         context.add_init_script("document.addEventListener('DOMContentLoaded', " + CAPTION + ");")
         page = context.new_page()
         try:
