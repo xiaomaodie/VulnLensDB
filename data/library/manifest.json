@@ -11,7 +11,13 @@
     "Maven": 124,
     "Go": 203
   },
-  "dependency_roots": 20,
-  "nvd_records": 66,
-  "collection_errors": []
+  "dependency_roots": 56,
+  "nvd_records": 216,
+  "collection_errors": [],
+  "enriched_at": "2026-12-02T14:05:44.387532+00:00",
+  "nvd_feed_years": [
+    2023,
+    2024,
+    2025
+  ]
 }
