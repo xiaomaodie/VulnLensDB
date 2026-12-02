@@ -83,7 +83,7 @@ def main():
             capture(page, name, path)
         page.goto(BASE + SCREENS["check"])
         page.get_by_role("button", name="检查版本", exact=True).click()
-        page.get_by_role("heading", name="检查明细").wait_for()
+        page.get_by_role("heading", name="检查明细").scroll_into_view_if_needed()
         page.screenshot(path=BUILD / "screens/check-result.png")
         table_evidence(page, evidence)
         browser.close()

@@ -73,7 +73,7 @@ def main():
     source = source.replace("<!-- SEARCH_MEAN -->", str(metrics["routes"]["search"]["mean_ms"]))
     source = source.replace("<!-- RUN_EVIDENCE -->", evidence_markdown())
     (BUILD / "course-report.md").write_text(source, encoding="utf-8")
-    subprocess.run(["pandoc", "--toc", "--reference-doc=build/reference.docx",
+    subprocess.run(["pandoc", "--reference-doc=build/reference.docx",
                     "build/course-report.md", "-o", str(OUT / "VulnLensDB-report.docx")], check=True)
     subprocess.run(["pandoc", "submission/course-defense.md", "-o", str(OUT / "VulnLensDB-defense.pptx")], check=True)
 
